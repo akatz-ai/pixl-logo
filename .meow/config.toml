@@ -1,0 +1,31 @@
+# MEOW Configuration
+version = "1"
+
+[paths]
+template_dir = ".meow/templates"
+runs_dir = ".meow/runs"
+logs_dir = ".meow/logs"
+
+[defaults]
+agent = "claude-1"
+stop_grace_period = 10
+
+[orchestrator]
+poll_interval = "100ms"
+heartbeat_interval = "30s"
+
+[cleanup]
+ephemeral = "on_complete"
+
+[logging]
+level = "info"
+format = "json"
+
+[agent]
+# setup_hooks controls whether spawned agents get .claude/settings.json with MEOW hooks.
+# When true (default), agents run the Ralph Wiggum loop for autonomous operation.
+# Set to false to disable automatic hook injection for all agents.
+setup_hooks = true
+# default_adapter controls which adapter spawn steps use when none is specified.
+# Change this if you prefer a different default adapter.
+default_adapter = "claude"

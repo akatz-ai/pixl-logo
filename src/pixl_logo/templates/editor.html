@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixl Editor</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    /* =============================================================================
+       CSS Variables / Design Tokens
+       ============================================================================= */
+    :root {
+      --bg-primary: #0f0f1a;
+      --bg-secondary: #1a1a2e;
+      --bg-tertiary: #252542;
+      --bg-input: #16162a;
+
+      --text-primary: #e5e5e5;
+      --text-secondary: #a0a0b0;
+      --text-muted: #606070;
+
+      --accent-primary: #d97706;
+      --accent-hover: #f59e0b;
+      --accent-active: #b45309;
+
+      --border-color: #333355;
+      --border-focus: #d97706;
+
+      --success: #22c55e;
+      --error: #ef4444;
+
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+      --text-xs: 11px;
+      --text-sm: 13px;
+      --text-base: 15px;
+      --text-lg: 18px;
+      --text-xl: 24px;
+
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+
+      --transition-fast: 100ms ease;
+      --transition-normal: 200ms ease;
+    }
+
+    /* =============================================================================
+       Base Styles
+       ============================================================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: var(--text-base);
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      line-height: 1.5;
+    }
+
+    /* =============================================================================
+       Layout
+       ============================================================================= */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-md) var(--space-lg);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-size: var(--text-xl);
+      font-weight: 700;
+      color: var(--accent-primary);
+      font-family: var(--font-mono);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: var(--space-sm);
+    }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .preview-panel {
+      flex: 3;
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-lg);
+      overflow: hidden;
+    }
+
+    .controls-panel {
+      flex: 2;
+      min-width: 320px;
+      max-width: 400px;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border-color);
+      overflow-y: auto;
+      padding: var(--space-lg);
+    }
+
+    /* =============================================================================
+       Preview Area
+       ============================================================================= */
+    .text-input-wrapper {
+      margin-bottom: var(--space-lg);
+    }
+
+    .text-input {
+      width: 100%;
+      padding: var(--space-md);
+      background: var(--bg-input);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--text-lg);
+      text-align: center;
+      transition: border-color var(--transition-fast);
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .svg-preview {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      position: relative;
+      min-height: 200px;
+    }
+
+    .svg-preview.checkerboard {
+      background-image:
+        linear-gradient(45deg, #1a1a2e 25%, transparent 25%),
+        linear-gradient(-45deg, #1a1a2e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1a1a2e 75%),
+        linear-gradient(-45deg, transparent 75%, #1a1a2e 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #252542;
+    }
+
+    .svg-preview svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 15, 26, 0.8);
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border-color);
+      border-top-color: var(--accent-primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* =============================================================================
+       Animation Preview
+       ============================================================================= */
+    .animation-preview {
+      margin-top: var(--space-lg);
+      padding: var(--space-md);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .animation-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    .play-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      background: var(--accent-primary);
+      border: none;
+      border-radius: var(--radius-sm);
+      color: white;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+    }
+
+    .play-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .play-btn:disabled {
+      background: var(--bg-tertiary);
+      cursor: not-allowed;
+    }
+
+    .frame-slider {
+      flex: 1;
+      height: 4px;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    .frame-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--accent-primary);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .frame-info {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      min-width: 80px;
+      text-align: right;
+    }
+
+    /* =============================================================================
+       Export Buttons
+       ============================================================================= */
+    .export-buttons {
+      display: flex;
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+
+    .btn {
+      flex: 1;
+      padding: var(--space-md);
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: var(--text-base);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      background: var(--bg-tertiary);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-input);
+      border-color: var(--text-muted);
+    }
+
+    /* =============================================================================
+       Control Sections
+       ============================================================================= */
+    .control-section {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+
+    .control-section h3 {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: var(--space-md);
+    }
+
+    .control-row {
+      margin-bottom: var(--space-md);
+    }
+
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    /* =============================================================================
+       Slider Control
+       ============================================================================= */
+    .slider-control {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .slider-control label {
+      flex: 0 0 100px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .slider-control input[type="range"] {
+      flex: 1;
+      height: 4px;
+      background: var(--bg-input);
+      border-radius: 2px;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    .slider-control input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--accent-primary);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform var(--transition-fast);
+    }
+
+    .slider-control input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .slider-control .value {
+      flex: 0 0 45px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-primary);
+    }
+
+    /* =============================================================================
+       Select Control
+       ============================================================================= */
+    .select-control {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .select-control label {
+      flex: 0 0 100px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .select-control select {
+      flex: 1;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: var(--text-sm);
+      cursor: pointer;
+      transition: border-color var(--transition-fast);
+    }
+
+    .select-control select:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    /* =============================================================================
+       Radio Control
+       ============================================================================= */
+    .radio-control {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .radio-control label {
+      flex: 0 0 100px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .radio-group {
+      display: flex;
+      gap: var(--space-xs);
+    }
+
+    .radio-option {
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .radio-option:hover {
+      border-color: var(--text-muted);
+    }
+
+    .radio-option.active {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: white;
+    }
+
+    .radio-option input {
+      display: none;
+    }
+
+    /* =============================================================================
+       Color Control
+       ============================================================================= */
+    .color-control {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .color-control label {
+      flex: 0 0 100px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .color-control input[type="color"] {
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      cursor: pointer;
+      background: var(--bg-input);
+    }
+
+    .color-control input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .color-control input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 2px;
+    }
+
+    .color-control .hex-value {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    /* =============================================================================
+       Checkbox Control
+       ============================================================================= */
+    .checkbox-control {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      cursor: pointer;
+    }
+
+    .checkbox-control input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+    }
+
+    .checkbox-control span {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    /* =============================================================================
+       Animation Section Toggle
+       ============================================================================= */
+    .section-toggle {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: var(--space-md);
+    }
+
+    .section-content {
+      overflow: hidden;
+      transition: max-height var(--transition-normal);
+    }
+
+    .section-content.collapsed {
+      max-height: 0;
+      margin-bottom: 0;
+    }
+
+    /* =============================================================================
+       Error Banner
+       ============================================================================= */
+    .error-banner {
+      position: fixed;
+      top: var(--space-lg);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: var(--space-md) var(--space-lg);
+      background: var(--error);
+      color: white;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      box-shadow: var(--shadow-md);
+      z-index: 1000;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    /* =============================================================================
+       Scrollbar
+       ============================================================================= */
+    .controls-panel::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .controls-panel::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+
+    .controls-panel::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+    }
+
+    .controls-panel::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+    }
+
+    /* =============================================================================
+       File Input (hidden)
+       ============================================================================= */
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" x-data="pixlEditor()">
+    <!-- Error Banner -->
+    <div class="error-banner" x-show="error" x-text="error" x-transition
+         @click="error = null"></div>
+
+    <!-- Header -->
+    <header class="header">
+      <h1>PIXL EDITOR</h1>
+      <div class="header-actions">
+        <input type="file" accept=".svg" class="hidden-input" id="svg-file-input"
+               @change="loadSvgFile($event.target.files[0])">
+        <button class="btn btn-secondary" @click="$refs.fileInput.click()">
+          Load SVG
+        </button>
+        <input type="file" accept=".svg" class="hidden-input" x-ref="fileInput"
+               @change="loadSvgFile($event.target.files[0])">
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Preview Panel -->
+      <div class="preview-panel">
+        <!-- Text Input -->
+        <div class="text-input-wrapper">
+          <input type="text" class="text-input"
+                 x-model="text"
+                 @input="debouncedRender()"
+                 placeholder="Enter text..."
+                 maxlength="20">
+        </div>
+
+        <!-- SVG Preview -->
+        <div class="svg-preview" :class="{ 'checkerboard': transparentBg }">
+          <div x-html="isPlaying && animationFrames.length ? animationFrames[currentFrame] : svgContent"></div>
+          <div class="loading-overlay" x-show="isLoading">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <!-- Animation Preview Controls -->
+        <div class="animation-preview" x-show="animationEnabled">
+          <div class="animation-controls">
+            <button class="play-btn" @click="togglePlay()" :disabled="!animationFrames.length">
+              <span x-text="isPlaying ? '||' : '>'"></span>
+            </button>
+            <input type="range" class="frame-slider"
+                   min="0" :max="Math.max(0, animationFrames.length - 1)"
+                   x-model.number="currentFrame"
+                   :disabled="!animationFrames.length">
+            <span class="frame-info">
+              Frame <span x-text="currentFrame + 1"></span>/<span x-text="animationFrames.length || 0"></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Export Buttons -->
+        <div class="export-buttons">
+          <button class="btn btn-primary" @click="exportSvg()" :disabled="!svgContent">
+            Download SVG
+          </button>
+          <button class="btn btn-primary" @click="exportGif()"
+                  :disabled="!text || isExporting"
+                  x-show="animationEnabled">
+            <span x-text="isExporting ? 'Generating...' : 'Export GIF'"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Panel -->
+      <div class="controls-panel">
+        <!-- Style Section -->
+        <div class="control-section">
+          <h3>Style</h3>
+
+          <div class="control-row select-control">
+            <label>Theme</label>
+            <select x-model="selectedTheme" @change="applyTheme()">
+              <template x-for="(colors, name) in metadata.themes" :key="name">
+                <option :value="name" x-text="name.charAt(0).toUpperCase() + name.slice(1)"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="control-row select-control">
+            <label>Pixel Style</label>
+            <select x-model="config.pixel_style" @change="debouncedRender()">
+              <template x-for="style in metadata.pixel_styles" :key="style.value">
+                <option :value="style.value" x-text="style.label"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="control-row radio-control">
+            <label>Render</label>
+            <div class="radio-group">
+              <template x-for="style in metadata.render_styles" :key="style.value">
+                <label class="radio-option" :class="{ 'active': config.style === style.value }">
+                  <input type="radio" :value="style.value" x-model="config.style" @change="debouncedRender()">
+                  <span x-text="style.label"></span>
+                </label>
+              </template>
+            </div>
+          </div>
+
+          <div class="control-row select-control">
+            <label>Gradient</label>
+            <select x-model="config.gradient" @change="debouncedRender()">
+              <template x-for="grad in metadata.gradients" :key="grad.value">
+                <option :value="grad.value" x-text="grad.label"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <label class="checkbox-control">
+              <input type="checkbox" x-model="config.smart_shapes" @change="debouncedRender()">
+              <span>Smart Shapes</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Dimensions Section -->
+        <div class="control-section">
+          <h3>Dimensions</h3>
+
+          <div class="control-row slider-control">
+            <label>Pixel Size</label>
+            <input type="range" min="4" max="24" x-model.number="config.pixel_size" @input="debouncedRender()">
+            <span class="value" x-text="config.pixel_size"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Gap</label>
+            <input type="range" min="0" max="8" x-model.number="config.gap" @input="debouncedRender()">
+            <span class="value" x-text="config.gap"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Letter Space</label>
+            <input type="range" min="0" max="10" x-model.number="config.letter_spacing" @input="debouncedRender()">
+            <span class="value" x-text="config.letter_spacing"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Padding</label>
+            <input type="range" min="0" max="60" x-model.number="config.padding" @input="debouncedRender()">
+            <span class="value" x-text="config.padding"></span>
+          </div>
+        </div>
+
+        <!-- Shadows Section -->
+        <div class="control-section">
+          <h3>Shadows</h3>
+
+          <div class="control-row slider-control">
+            <label>Layers</label>
+            <input type="range" min="0" max="5" x-model.number="config.shadows" @input="debouncedRender()">
+            <span class="value" x-text="config.shadows"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Offset</label>
+            <input type="range" min="1" max="12" x-model.number="config.shadow_offset" @input="debouncedRender()">
+            <span class="value" x-text="config.shadow_offset"></span>
+          </div>
+        </div>
+
+        <!-- Colors Section -->
+        <div class="control-section">
+          <h3>Colors</h3>
+
+          <div class="control-row color-control">
+            <label>Primary</label>
+            <input type="color" x-model="colors.primary" @input="debouncedRender()">
+            <span class="hex-value" x-text="colors.primary"></span>
+          </div>
+
+          <div class="control-row color-control">
+            <label>Secondary</label>
+            <input type="color" x-model="colors.secondary" @input="debouncedRender()">
+            <span class="hex-value" x-text="colors.secondary"></span>
+          </div>
+
+          <div class="control-row color-control">
+            <label>Shadow</label>
+            <input type="color" x-model="colors.shadow" @input="debouncedRender()">
+            <span class="hex-value" x-text="colors.shadow"></span>
+          </div>
+
+          <div class="control-row color-control">
+            <label>Background</label>
+            <input type="color" x-model="colors.background" @input="debouncedRender()" :disabled="transparentBg">
+            <span class="hex-value" x-text="transparentBg ? 'none' : colors.background"></span>
+          </div>
+
+          <div class="control-row">
+            <label class="checkbox-control">
+              <input type="checkbox" x-model="transparentBg" @change="debouncedRender()">
+              <span>Transparent Background</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Fine Tuning Section -->
+        <div class="control-section">
+          <h3>Fine Tuning</h3>
+
+          <div class="control-row slider-control">
+            <label>Stroke Width</label>
+            <input type="range" min="0.5" max="4" step="0.5" x-model.number="config.stroke_width" @input="debouncedRender()">
+            <span class="value" x-text="config.stroke_width.toFixed(1)"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Border Radius</label>
+            <input type="range" min="0" max="8" step="0.5" x-model.number="config.border_radius" @input="debouncedRender()">
+            <span class="value" x-text="config.border_radius.toFixed(1)"></span>
+          </div>
+        </div>
+
+        <!-- Animation Section -->
+        <div class="control-section">
+          <h3>Animation</h3>
+
+          <div class="section-toggle">
+            <label class="checkbox-control">
+              <input type="checkbox" x-model="animationEnabled" @change="onAnimationToggle()">
+              <span>Enable Animation</span>
+            </label>
+          </div>
+
+          <div class="section-content" :class="{ 'collapsed': !animationEnabled }">
+            <div class="control-row select-control">
+              <label>Preset</label>
+              <select x-model="animation.preset" @change="debouncedLoadFrames()">
+                <template x-for="preset in metadata.animation_presets" :key="preset.value">
+                  <option :value="preset.value" x-text="preset.label"></option>
+                </template>
+              </select>
+            </div>
+
+            <div class="control-row slider-control">
+              <label>Duration</label>
+              <input type="range" min="0.5" max="5" step="0.5" x-model.number="animation.duration" @input="debouncedLoadFrames()">
+              <span class="value" x-text="animation.duration.toFixed(1) + 's'"></span>
+            </div>
+
+            <div class="control-row slider-control">
+              <label>FPS</label>
+              <input type="range" min="10" max="30" x-model.number="animation.fps" @input="debouncedLoadFrames()">
+              <span class="value" x-text="animation.fps"></span>
+            </div>
+
+            <div class="control-row slider-control">
+              <label>Intensity</label>
+              <input type="range" min="0.3" max="2" step="0.1" x-model.number="animation.intensity" @input="debouncedLoadFrames()">
+              <span class="value" x-text="animation.intensity.toFixed(1)"></span>
+            </div>
+
+            <div class="control-row select-control">
+              <label>Loop Mode</label>
+              <select x-model="animation.loop_mode" @change="debouncedLoadFrames()">
+                <template x-for="mode in metadata.loop_modes" :key="mode.value">
+                  <option :value="mode.value" x-text="mode.label"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- GIF Export Section -->
+        <div class="control-section" x-show="animationEnabled">
+          <h3>GIF Export</h3>
+
+          <div class="control-row slider-control">
+            <label>Scale</label>
+            <input type="range" min="0.5" max="3" step="0.5" x-model.number="gif.scale">
+            <span class="value" x-text="gif.scale.toFixed(1) + 'x'"></span>
+          </div>
+
+          <div class="control-row slider-control">
+            <label>Quality</label>
+            <input type="range" min="50" max="100" x-model.number="gif.quality">
+            <span class="value" x-text="gif.quality"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function pixlEditor() {
+      return {
+        // Text input
+        text: 'PIXL',
+
+        // Render config
+        config: {
+          pixel_size: 8,
+          gap: 2,
+          letter_spacing: 1,
+          padding: 20,
+          shadows: 2,
+          shadow_offset: 4,
+          style: 'block',
+          pixel_style: 'rounded',
+          gradient: 'none',
+          smart_shapes: true,
+          stroke_width: 1.0,
+          border_radius: 0.0,
+        },
+
+        // Colors
+        colors: {
+          primary: '#FFFFFF',
+          secondary: '#888888',
+          shadow: '#333333',
+          background: '#0F172A',
+        },
+        transparentBg: true,
+
+        // Theme selection
+        selectedTheme: 'default',
+
+        // Animation config
+        animationEnabled: false,
+        animation: {
+          preset: 'wave',
+          duration: 2.0,
+          fps: 15,
+          loop_mode: 'loop',
+          intensity: 1.0,
+        },
+
+        // GIF config
+        gif: {
+          scale: 1.0,
+          quality: 85,
+        },
+
+        // UI state
+        svgContent: '',
+        svgWidth: 0,
+        svgHeight: 0,
+        isLoading: false,
+        isExporting: false,
+        error: null,
+        animationFrames: [],
+        currentFrame: 0,
+        isPlaying: false,
+        playInterval: null,
+
+        // Metadata
+        metadata: {
+          themes: {},
+          pixel_styles: [],
+          render_styles: [],
+          gradients: [],
+          animation_presets: [],
+          loop_modes: [],
+        },
+
+        // Debounce timers
+        renderTimer: null,
+        framesTimer: null,
+
+        // Initialize
+        async init() {
+          await this.loadMetadata();
+          await this.render();
+        },
+
+        // Load metadata from server
+        async loadMetadata() {
+          try {
+            const response = await fetch('/api/metadata');
+            if (response.ok) {
+              this.metadata = await response.json();
+            }
+          } catch (e) {
+            console.error('Failed to load metadata:', e);
+          }
+        },
+
+        // Debounced render
+        debouncedRender() {
+          clearTimeout(this.renderTimer);
+          this.renderTimer = setTimeout(() => this.render(), 150);
+        },
+
+        // Debounced load frames
+        debouncedLoadFrames() {
+          clearTimeout(this.framesTimer);
+          this.framesTimer = setTimeout(() => this.loadAnimationFrames(), 300);
+        },
+
+        // Build request config
+        buildConfig() {
+          return {
+            ...this.config,
+            colors: {
+              ...this.colors,
+              background: this.transparentBg ? null : this.colors.background,
+              rainbow_colors: this.metadata.themes[this.selectedTheme]?.rainbow_colors || [],
+            },
+          };
+        },
+
+        // Render SVG
+        async render() {
+          if (!this.text.trim()) {
+            this.svgContent = '';
+            return;
+          }
+
+          this.isLoading = true;
+          try {
+            const response = await fetch('/api/render', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: this.text,
+                config: this.buildConfig(),
+              }),
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              this.svgContent = data.svg;
+              this.svgWidth = data.width;
+              this.svgHeight = data.height;
+              this.error = null;
+            } else {
+              const err = await response.json();
+              this.error = err.detail || 'Failed to render';
+            }
+          } catch (e) {
+            this.error = 'Network error: ' + e.message;
+          } finally {
+            this.isLoading = false;
+          }
+        },
+
+        // Load animation frames
+        async loadAnimationFrames() {
+          if (!this.text.trim() || !this.animationEnabled) {
+            this.animationFrames = [];
+            return;
+          }
+
+          this.isLoading = true;
+          this.pauseAnimation();
+
+          try {
+            const frameCount = Math.round(this.animation.duration * this.animation.fps);
+            const response = await fetch('/api/preview-frames', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: this.text,
+                config: this.buildConfig(),
+                animation: this.animation,
+                frame_count: frameCount,
+              }),
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              this.animationFrames = data.frames;
+              this.currentFrame = 0;
+              this.error = null;
+            } else {
+              const err = await response.json();
+              this.error = err.detail || 'Failed to load frames';
+            }
+          } catch (e) {
+            this.error = 'Network error: ' + e.message;
+          } finally {
+            this.isLoading = false;
+          }
+        },
+
+        // Animation toggle handler
+        onAnimationToggle() {
+          if (this.animationEnabled) {
+            this.loadAnimationFrames();
+          } else {
+            this.pauseAnimation();
+            this.animationFrames = [];
+          }
+        },
+
+        // Play/pause animation
+        togglePlay() {
+          if (this.isPlaying) {
+            this.pauseAnimation();
+          } else {
+            this.playAnimation();
+          }
+        },
+
+        playAnimation() {
+          if (this.animationFrames.length === 0) return;
+
+          this.isPlaying = true;
+          const frameDuration = (this.animation.duration * 1000) / this.animationFrames.length;
+
+          this.playInterval = setInterval(() => {
+            this.currentFrame = (this.currentFrame + 1) % this.animationFrames.length;
+          }, frameDuration);
+        },
+
+        pauseAnimation() {
+          this.isPlaying = false;
+          if (this.playInterval) {
+            clearInterval(this.playInterval);
+            this.playInterval = null;
+          }
+        },
+
+        // Apply theme
+        applyTheme() {
+          const theme = this.metadata.themes[this.selectedTheme];
+          if (theme) {
+            this.colors.primary = theme.primary;
+            this.colors.secondary = theme.secondary;
+            this.colors.shadow = theme.shadow;
+            if (theme.background) {
+              this.colors.background = theme.background;
+              this.transparentBg = false;
+            } else {
+              this.transparentBg = true;
+            }
+            this.debouncedRender();
+          }
+        },
+
+        // Export SVG
+        exportSvg() {
+          if (!this.svgContent) return;
+
+          const blob = new Blob([this.svgContent], { type: 'image/svg+xml' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `pixl-${this.text.replace(/[^a-zA-Z0-9]/g, '-')}.svg`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        },
+
+        // Export GIF
+        async exportGif() {
+          if (!this.text.trim() || this.isExporting) return;
+
+          this.isExporting = true;
+          try {
+            const response = await fetch('/api/export/gif', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: this.text,
+                config: this.buildConfig(),
+                animation: this.animation,
+                gif: this.gif,
+              }),
+            });
+
+            if (response.ok) {
+              const blob = await response.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `pixl-${this.text.replace(/[^a-zA-Z0-9]/g, '-')}.gif`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              this.error = null;
+            } else {
+              const err = await response.json();
+              this.error = err.detail || 'Failed to export GIF';
+            }
+          } catch (e) {
+            this.error = 'Network error: ' + e.message;
+          } finally {
+            this.isExporting = false;
+          }
+        },
+
+        // Load SVG file
+        async loadSvgFile(file) {
+          if (!file) return;
+
+          try {
+            const content = await file.text();
+            const response = await fetch('/api/parse-svg', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ svg: content }),
+            });
+
+            const data = await response.json();
+            if (data.success) {
+              // Apply parsed config
+              this.text = data.text;
+
+              const cfg = data.config;
+              this.config.pixel_size = cfg.pixel_size;
+              this.config.gap = cfg.gap;
+              this.config.letter_spacing = cfg.letter_spacing;
+              this.config.padding = cfg.padding;
+              this.config.shadows = cfg.shadows;
+              this.config.shadow_offset = cfg.shadow_offset;
+              this.config.style = cfg.style;
+              this.config.pixel_style = cfg.pixel_style;
+              this.config.gradient = cfg.gradient;
+              this.config.smart_shapes = cfg.smart_shapes;
+              this.config.stroke_width = cfg.stroke_width;
+              this.config.border_radius = cfg.border_radius;
+
+              this.colors.primary = cfg.colors.primary;
+              this.colors.secondary = cfg.colors.secondary;
+              this.colors.shadow = cfg.colors.shadow;
+              if (cfg.colors.background) {
+                this.colors.background = cfg.colors.background;
+                this.transparentBg = false;
+              } else {
+                this.transparentBg = true;
+              }
+
+              await this.render();
+              this.error = null;
+            } else {
+              this.error = data.error || 'Failed to parse SVG';
+            }
+          } catch (e) {
+            this.error = 'Failed to load file: ' + e.message;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
