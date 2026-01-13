@@ -120,6 +120,17 @@
       flex-direction: column;
       padding: var(--space-lg);
       overflow: hidden;
+      min-width: 0;
+    }
+
+    .preview-panel > * {
+      flex-shrink: 0;
+    }
+
+    .preview-panel .svg-preview {
+      flex: 1;
+      flex-shrink: 1;
+      min-height: 150px;
     }
 
     .controls-panel {
@@ -1006,10 +1017,15 @@
           }
         },
 
-        // Debounced render
+        // Debounced render (also updates animation if enabled)
         debouncedRender() {
           clearTimeout(this.renderTimer);
-          this.renderTimer = setTimeout(() => this.render(), 150);
+          this.renderTimer = setTimeout(() => {
+            this.render();
+            if (this.animationEnabled) {
+              this.debouncedLoadFrames();
+            }
+          }, 150);
         },
 
         // Debounced load frames
@@ -1072,8 +1088,10 @@
             return;
           }
 
-          this.isLoading = true;
+          // Remember play state to resume after load
+          const wasPlaying = this.isPlaying;
           this.pauseAnimation();
+          this.isLoading = true;
 
           try {
             const frameCount = Math.round(this.animation.duration * this.animation.fps);
@@ -1093,6 +1111,11 @@
               this.animationFrames = data.frames;
               this.currentFrame = 0;
               this.error = null;
+
+              // Resume playing if was playing before
+              if (wasPlaying) {
+                this.playAnimation();
+              }
             } else {
               const err = await response.json();
               this.error = err.detail || 'Failed to load frames';
